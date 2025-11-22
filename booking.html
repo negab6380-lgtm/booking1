@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>JINsoon — Booking (Clone)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --accent:#ff407f;
+    --muted:#f6f7f9;
+    --card:#ffffff;
+    --radius:12px;
+    --text:#111;
+  }
+  html,body{height:100%;margin:0;background:var(--muted);font-family:Inter,system-ui,Arial;color:var(--text)}
+  .container{max-width:1100px;margin:28px auto;display:grid;grid-template-columns:1fr 380px;gap:20px;padding:0 18px}
+  .card{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:0 8px 28px rgba(8,12,20,0.06)}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  header h1{font-size:18px;margin:0}
+  .services{display:grid;gap:12px}
+  .category{margin-top:6px}
+  .category h2{font-size:15px;margin:0 0 6px;color:#333}
+  .service{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;border:1px solid #eee;background:#fff}
+  .service .info{line-height:1.1}
+  .service .title{font-weight:600}
+  .service .meta{font-size:13px;color:#666}
+  .service .price{font-weight:600;color:#111;margin-left:8px}
+  .service button{padding:8px 12px;border-radius:8px;border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+  .service button.selected{background:var(--accent);color:#fff;border-color:var(--accent)}
+  /* sidebar */
+  .sidebar h3{margin:0 0 10px;font-size:16px}
+  label{display:block;font-weight:600;margin:12px 0 6px;font-size:14px}
+  input[type="date"], input[type="time"], input[type="text"], input[type="tel"], select{
+    width:100%;padding:10px;border-radius:10px;border:1px solid #e5e7eb;font-size:15px
+  }
+  .times{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .time-btn{padding:8px 12px;border-radius:10px;border:1px solid #ddd;background:#fff;cursor:pointer}
+  .time-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .time-btn.disabled{opacity:.45;cursor:not-allowed;text-decoration:line-through}
+  .primary{width:100%;padding:12px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-weight:700;margin-top:12px;cursor:pointer}
+  footer.note{font-size:13px;color:#666;margin-top:12px}
+  @media(max-width:980px){ .container{grid-template-columns:1fr; padding:18px} }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- LEFT: Services -->
+  <div class="card">
+    <header>
+      <div>
+        <h1>Select services</h1>
+        <div style="font-size:13px;color:#666">Select your service(s) below</div>
+      </div>
+      <div>
+        <!-- Put your logo here -->
+        <img src="" alt="logo" style="height:34px;opacity:.9">
+      </div>
+    </header>
+
+    <div id="servicesRoot" class="services">
+      <!-- categories & services injected by JS -->
+    </div>
+  </div>
+
+  <!-- RIGHT: Booking sidebar -->
+  <aside class="card sidebar">
+    <h3>Booking at JINsoon Inc.</h3>
+    <div style="font-size:14px;color:#444;margin-bottom:8px">JINsoon Tribeca<br>
+      37 Walker Street, Ground Floor<br>New York, NY 10013</div>
+
+    <div id="selectedSummary" style="padding:10px;border-radius:10px;background:#fbfbfb;border:1px solid #f0f0f0">No service selected</div>
+
+    <label for="date">Choose a date</label>
+    <input id="date" type="date" />
+
+    <label>Available times</label>
+    <div id="times" class="times">Select a date</div>
+
+    <label for="name">Full name</label>
+    <input id="name" type="text" placeholder="Full name">
+
+    <label for="phone">Phone</label>
+    <input id="phone" type="tel" placeholder="+1 555 555 5555">
+
+    <button id="continueBtn" class="primary">Continue</button>
+    <div class="note" style="margin-top:10px">This is a local clone UI. Connect to your booking backend (Timely API or other) to complete reservations.</div>
+  </aside>
+</div>
+
+<script>
+/* ---------- CONFIG ---------- */
+const WORKER_URL = "https://yourname.workers.dev"; 
+/* If you prefer to read booked times directly from Timely, call Timely's API here (requires API credentials)
+   or use the Cloudflare Worker that proxies your Google Sheet / Timely booked slots in JSON format:
+   [{ "date":"2025-11-22", "time":"13:30" }, ...]
+*/
+
+/* ---------- SERVICES (extracted from your live page) ---------- */
+const SERVICE_CATEGORIES = [
+  {
+    title: "Manicures",
+    services: [
+      { id:"m1", name:"Balm of Purity Manicure", duration:35, price:30 },
+      { id:"m2", name:"Breath of Milk and Honey Manicure", duration:40, price:40 },
+      { id:"m3", name:"Child Manicure", duration:20, price:20 },
+      { id:"m4", name:"Essence of Soul Manicure", duration:30, price:28 },
+      { id:"m5", name:"Flower Petal Float Manicure", duration:40, price:33 },
+      { id:"m6", name:"Magic Clay Slipper Manicure", duration:50, price:45 },
+      { id:"m7", name:"Shellac Manicure", duration:45, price:50 },
+      { id:"m8", name:"Spirit of the Beehive Manicure", duration:50, price:50 },
+      { id:"m9", name:"Summer Oasis Manicure", duration:40, price:33 }
+    ]
+  },
+  {
+    title: "Pedicures",
+    services: [
+      { id:"p1", name:"Balm of Purity Pedicure", duration:40, price:45 },
+      { id:"p2", name:"Breath of Milk and Honey Pedicure", duration:50, price:60 },
+      { id:"p3", name:"Child Pedicure", duration:25, price:30 },
+      { id:"p4", name:"Essence of Soul Pedicure", duration:35, price:40 },
+      { id:"p5", name:"Flower Petal Float Pedicure", duration:45, price:50 },
+      { id:"p6", name:"Magic Clay Slipper Pedicure", duration:55, price:65 },
+      { id:"p7", name:"Shellac Pedicure", duration:50, price:70 },
+      { id:"p8", name:"Spirit of the Beehive Pedicure", duration:55, price:70 },
+      { id:"p9", name:"Summer Oasis Pedicure", duration:45, price:50 }
+    ]
+  },
+  {
+    title: "Massages",
+    services: [
+      { id:"ma1", name:"10 min massage (feet)", duration:10, price:15 },
+      { id:"ma2", name:"10 min massage (hands)", duration:10, price:15 },
+      { id:"ma3", name:"15 min massage (feet)", duration:15, price:23 },
+      { id:"ma4", name:"15 min massage (hands)", duration:15, price:23 },
+      { id:"ma5", name:"20 min massage (feet)", duration:20, price:30 },
+      { id:"ma6", name:"20 min massage (hands)", duration:20, price:30 }
+    ]
+  },
+  {
+    title: "Other",
+    services: [
+      { id:"o1", name:"Extra Callus Treatment", duration:10, price:20 },
+      { id:"o2", name:"Polish Change (feet)", duration:15, price:25 },
+      { id:"o3", name:"Polish Change (hands)", duration:15, price:20 },
+      { id:"o4", name:"Shellac Removal", duration:15, price:12 },
+      { id:"o5", name:"Shellac Polish (hands)", duration:20, price:30 },
+      { id:"o6", name:"Shellac Polish (feet)", duration:20, price:40 },
+      { id:"o7", name:"Shellac Removal (return clients)", duration:15, price:7 },
+      { id:"o8", name:"Paraffin without scrub (feet)", duration:15, price:30 },
+      { id:"o9", name:"Clay Masque Add-on for feet", duration:10, price:30 },
+      { id:"o10", name:"Almond Scrub (feet)", duration:10, price:25 },
+      { id:"o11", name:"Balm Lotion Add on", duration:10, price:10 },
+      { id:"o12", name:"Event", duration:120, price:0 } /* Varies */
+    ]
+  }
+];
+
+/* ---------- Timeslots to show (adjust to your hours) ---------- */
+const ALL_TIMES = [
+  "09:00","09:30","10:00","10:30","11:00","11:30",
+  "12:00","12:30","13:00","13:30","14:00","14:30",
+  "15:00","15:30","16:00","16:30","17:00"
+];
+
+/* ---------- State ---------- */
+let selected = { services: [], time: null, date: null };
+let bookedCache = {}; // { "YYYY-MM-DD": ["13:30","14:00", ...] }
+
+/* ---------- Rendering ---------- */
+const root = document.getElementById('servicesRoot');
+const summaryEl = document.getElementById('selectedSummary');
+const timesEl = document.getElementById('times');
+const dateEl = document.getElementById('date');
+
+function renderServices() {
+  root.innerHTML = '';
+  SERVICE_CATEGORIES.forEach(cat => {
+    const catWrap = document.createElement('div');
+    catWrap.className = 'category';
+    const title = document.createElement('h2');
+    title.textContent = cat.title;
+    catWrap.appendChild(title);
+
+    cat.services.forEach(s => {
+      const sDiv = document.createElement('div');
+      sDiv.className = 'service';
+      sDiv.innerHTML = `
+        <div class="info">
+          <div class="title">${escapeHtml(s.name)}</div>
+          <div class="meta">${s.duration} mins · $${s.price}</div>
+        </div>
+        <div style="display:flex;align-items:center;">
+          <div class="price" style="margin-right:10px">$${s.price}</div>
+          <button data-id="${s.id}">Select</button>
+        </div>
+      `;
+      catWrap.appendChild(sDiv);
+
+      const btn = sDiv.querySelector('button');
+      btn.addEventListener('click', () => {
+        // toggle selection of this service
+        const idx = selected.services.findIndex(x => x.id === s.id);
+        if (idx === -1) {
+          selected.services.push(s);
+          btn.classList.add('selected');
+          btn.textContent = 'Selected';
+        } else {
+          selected.services.splice(idx,1);
+          btn.classList.remove('selected');
+          btn.textContent = 'Select';
+        }
+        updateSummary();
+      });
+    });
+
+    root.appendChild(catWrap);
+  });
+}
+
+function updateSummary(){
+  if(selected.services.length === 0){
+    summaryEl.innerHTML = 'No service selected';
+    return;
+  }
+  const lines = selected.services.map(s => `<div><b>${escapeHtml(s.name)}</b> — ${s.duration} mins · $${s.price}</div>`);
+  summaryEl.innerHTML = lines.join('') + `<div style="margin-top:8px;font-weight:600">Total: $${selected.services.reduce((a,b)=>a+b.price,0)}</div>`;
+}
+
+/* ---------- Utility ---------- */
+function escapeHtml(text){ return (text||'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- Fetch booked slots ---------- */
+async function fetchBookedAll() {
+  if(!WORKER_URL) return [];
+  try{
+    const r = await fetch(WORKER_URL, {cache: "no-store"});
+    if(!r.ok) return [];
+    const data = await r.json();
+    // expect array of {date, time}
+    data.forEach(it => {
+      if(!it.date || !it.time) return;
+      bookedCache[it.date] = bookedCache[it.date] || [];
+      if(!bookedCache[it.date].includes(it.time)) bookedCache[it.date].push(it.time);
+    });
+    return bookedCache;
+  }catch(err){
+    console.warn('Failed to fetch booked slots', err);
+    return bookedCache;
+  }
+}
+
+async function renderTimesFor(dateStr) {
+  timesEl.innerHTML = 'Loading...';
+  if(!dateStr){ timesEl.innerHTML = 'Select a date'; return; }
+  // ensure we have booked info
+  await fetchBookedAll();
+  const taken = bookedCache[dateStr] || [];
+  timesEl.innerHTML = '';
+  ALL_TIMES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'time-btn';
+    b.textContent = t;
+    if(taken.includes(t)){
+      b.classList.add('disabled');
+      b.disabled = true;
+      b.textContent = `${t} • Booked`;
+    } else {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.time-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        selected.time = t;
+        selected.date = dateStr;
+      });
+    }
+    timesEl.appendChild(b);
+  });
+}
+
+/* ---------- Confirm / Continue ---------- */
+document.getElementById('continueBtn').addEventListener('click', async () => {
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+  const date = dateEl.value;
+  const time = selected.time;
+  if(selected.services.length === 0) return alert('Please select at least one service');
+  if(!date) return alert('Please select a date');
+  if(!time) return alert('Please select a time');
+  if(!name || !phone) return alert('Enter name and phone');
+
+  // payload to POST to your booking API (Timely API here)
+  const payload = {
+    clientName: name,
+    phone: phone,
+    date: date,
+    time: time,
+    services: selected.services
+  };
+
+  // Demo: just log — replace with fetch() to your booking endpoint
+  console.log('BOOKING PAYLOAD', payload);
+  alert('Booking ready — replace the console.log with an API POST to finalize the reservation.');
+});
+
+/* ---------- Wire date change ---------- */
+dateEl.addEventListener('change', e => {
+  const val = e.target.value;
+  if(!val) { timesEl.innerHTML = 'Select a date'; return; }
+  renderTimesFor(val);
+});
+
+/* ---------- Init ---------- */
+renderServices();
+updateSummary();
+</script>
+</body>
+</html>
